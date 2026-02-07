@@ -1,0 +1,66 @@
+import { describe, it, expect } from "vitest";
+import { rankTorrent, createSettings, parse, rank, checkFetch } from "../src/index.js";
+
+describe("rankTorrent (integration)", () => {
+  it("should parse, rank, and check fetch in one call", () => {
+    const settings = createSettings();
+    const result = rankTorrent("Movie.2024.1080p.BluRay.x264-GROUP", settings);
+
+    expect(result.data.title).toBe("Movie");
+    expect(result.data.resolution).toBe("1080p");
+    expect(result.data.quality).toBe("BluRay");
+    expect(result.rank).toBeGreaterThan(0);
+    expect(result.fetch).toBe(true);
+    expect(result.failedChecks).toHaveLength(0);
+  });
+
+  it("should detect show type", () => {
+    const settings = createSettings();
+    const result = rankTorrent(
+      "Breaking.Bad.S01E01.720p.BluRay.x264-GROUP",
+      settings,
+    );
+    expect(result.data.type).toBe("show");
+    expect(result.data.seasons).toEqual([1]);
+    expect(result.data.episodes).toEqual([1]);
+  });
+
+  it("should work with custom settings", () => {
+    const settings = createSettings({
+      require: ["1080p"],
+      exclude: ["CAM"],
+      preferred: ["BluRay"],
+      resolutions: { r2160p: true },
+      customRanks: {
+        quality: { remux: { fetch: true } },
+      },
+    });
+
+    // This should match require and get preferred bonus
+    const result = rankTorrent(
+      "Movie.2024.1080p.BluRay.REMUX.AVC-GROUP",
+      settings,
+    );
+    expect(result.fetch).toBe(true);
+    expect(result.rank).toBeGreaterThan(10000); // preferred bonus
+  });
+
+  it("should reject excluded content", () => {
+    const settings = createSettings({
+      exclude: ["CAM"],
+    });
+    const result = rankTorrent("Movie.2024.CAM-GROUP", settings);
+    // CAM is both trash and excluded
+    expect(result.fetch).toBe(false);
+  });
+});
+
+describe("public API exports", () => {
+  it("should export all expected functions", () => {
+    expect(typeof parse).toBe("function");
+    expect(typeof rank).toBe("function");
+    expect(typeof checkFetch).toBe("function");
+    expect(typeof rankTorrent).toBe("function");
+    expect(typeof createSettings).toBe("function");
+  });
+});
